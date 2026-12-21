@@ -19,7 +19,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:lambda:sa-east-1:079740175070:function:vinyl-rock-api
+          role-to-assume: arn:aws:iam::079740175070:role/GitHubActionsVinylDeployRole
           aws-region: sa-east-1
 
       - name: Deploy Lambda
