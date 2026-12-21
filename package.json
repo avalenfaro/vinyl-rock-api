@@ -1,0 +1,27 @@
+{
+  "name": "@vinyl-rock/api",
+  "version": "1.4.2",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=.env.local dist/main.js",
+    "dev": "node --env-file-if-exists=.env.local --watch --import tsx src/main.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "package:lambda": "sh scripts/package-lambda.sh"
+  },
+  "dependencies": {
+    "@codegenie/serverless-express": "^4.17.1",
+    "@nestjs/common": "^12.7.4",
+    "@nestjs/core": "^12.7.4",
+    "@nestjs/platform-express": "^12.7.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.166",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}
