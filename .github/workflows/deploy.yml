@@ -16,14 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify AWS identity
-        run: aws sts get-caller-identity
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::079740175070:role/GitHubActionsVinylDeployRole
           aws-region: sa-east-1
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
 
       - name: Deploy Lambda
         uses: aws-actions/aws-lambda-deploy@v1
