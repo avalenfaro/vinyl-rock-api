@@ -4,6 +4,8 @@ export interface Artist {
 }
 export interface Album {
   releaseId: number;
+  masterId?: number;
+  vinylCount?: number;
   instanceId: number;
   title: string;
   artists: Artist[];

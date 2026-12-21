@@ -1,6 +1,6 @@
 {
   "name": "@vinyl-rock/api",
-  "version": "1.4.2",
+  "version": "1.4.4",
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json",

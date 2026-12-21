@@ -158,3 +158,29 @@ test("el formato principal ignora soportes extra y distingue número de vinilos"
   );
   assert.equal(page.records[0].vinylFormat, "2 × LP");
 });
+
+test("incluye el máster y cuenta solo los discos de vinilo de cada ejemplar", () => {
+  const sample = row(9, 1972);
+  function record(master_id: unknown, formats: unknown[]) {
+    const releases = [
+      {
+        ...sample,
+        basic_information: { ...sample.basic_information, master_id, formats },
+      },
+    ];
+    return adaptPage({ ...response, releases }, 1).records[0];
+  }
+  const album = record(123, [
+    { name: "CD", qty: "3" },
+    { name: "Vinyl", qty: "2", descriptions: ["LP"] },
+    { name: "Vinyl", qty: 1 },
+  ]);
+  assert.equal(album.masterId, 123);
+  assert.equal(album.vinylCount, 3);
+  assert.equal(album.vinylFormat, "3 × LP");
+  for (const value of [undefined, 0, -1, 1.5, true, "invalid"]) {
+    const unknown = record(value, [{ name: "Vinyl", qty: value }]);
+    assert.equal(unknown.masterId, undefined);
+    assert.equal(unknown.vinylCount, undefined);
+  }
+});

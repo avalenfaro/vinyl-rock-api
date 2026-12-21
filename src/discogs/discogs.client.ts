@@ -28,7 +28,7 @@ export class DiscogsClient {
       response = await fetch(url.href, {
         headers: {
           Authorization: `Discogs key=${key}, secret=${secret}`,
-          "User-Agent": "VinylRock/1.4.2",
+          "User-Agent": "VinylRock/1.4.4",
           Accept: "application/json",
         },
         cache: "no-store",

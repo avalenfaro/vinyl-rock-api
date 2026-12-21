@@ -2,6 +2,10 @@
 
 Servicio NestJS para el catálogo público de vinilos. Tiene su propio repositorio, instalación, pruebas y paquete de despliegue. El contrato HTTP se describe en `src/contracts.ts`. El controlador delega en `Catalog`, implementado por `DiscogsCatalog`. La autenticación de aplicación y el acceso a Discogs se concentran en `DiscogsClient`.
 
+## Versión 1.4.4
+
+El listado de colección incluye dos campos opcionales en cada ejemplar. `masterId` identifica la publicación agrupada en Discogs y `vinylCount` suma las cantidades de los formatos Vinyl, incluso cuando un paquete también contiene otros soportes. Se omiten los valores desconocidos. Los datos provienen de la misma página de colección, sin consultar fichas ni másteres adicionales.
+
 ## Desarrollo local
 
 Utiliza Node.js 24 y npm. Si usas nvm, ejecuta `nvm use` desde la raíz. Para la primera instalación ejecuta

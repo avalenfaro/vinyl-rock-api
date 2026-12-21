@@ -52,18 +52,25 @@ function album(row: unknown): Album[] {
   const formats = info.formats.map(object);
   const vinyl = formats.filter((f) => str(f.name)?.toLowerCase() === "vinyl");
   if (!vinyl.length) return [];
-  const discs = vinyl.reduce((sum, f) => sum + (Number(f.qty) || 1), 0);
+  const quantities = vinyl.map(({ qty }) =>
+    typeof qty === "string" ? Number(qty) : qty,
+  );
+  const discs = quantities.every((qty) => integer(qty))
+    ? quantities.reduce((sum, qty) => sum + qty, 0)
+    : undefined;
   const types = vinyl.flatMap((f) => strings(f.descriptions));
   const kind =
     ["LP", "EP", "Maxi-Single", "Single", '12"', '10"', '7"'].find((t) =>
       types.includes(t),
     ) ?? "Vinilo";
-  const vinylFormat = discs > 1 ? discs + " × " + kind : kind;
+  const vinylFormat = discs && discs > 1 ? discs + " × " + kind : kind;
   const labels = list(info.labels).map(object);
   const added = str(entry.date_added);
   return [
     {
       releaseId,
+      masterId: integer(info.master_id) ? info.master_id : undefined,
+      vinylCount: discs,
       instanceId,
       title,
       artists: list(info.artists)
