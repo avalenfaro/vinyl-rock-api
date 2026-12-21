@@ -1,3 +1,4 @@
+import type { Session } from "../auth/session";
 import { Inject, Injectable } from "@nestjs/common";
 import { Catalog } from "../catalog";
 import { adaptEdition, adaptMasterYear, adaptPage } from "./adapter";
@@ -9,23 +10,26 @@ export class DiscogsCatalog extends Catalog {
     super();
   }
 
-  async collection(user: string, page: number, signal: AbortSignal) {
+  async collection(account: Session, page: number, signal: AbortSignal) {
     const params = new URLSearchParams({
       page: String(page),
       per_page: "500",
       sort: "added",
       sort_order: "desc",
     });
-    const path = `/users/${encodeURIComponent(user)}/collection/folders/0/releases?${params}`;
-    return adaptPage(await this.client.get(path, signal), page);
+    const path = `/users/${encodeURIComponent(account.username)}/collection/folders/0/releases?${params}`;
+    return adaptPage(await this.client.get(account, path, signal), page);
   }
 
-  async edition(id: number, signal: AbortSignal) {
-    return adaptEdition(await this.client.get("/releases/" + id, signal), id);
+  async edition(account: Session, id: number, signal: AbortSignal) {
+    return adaptEdition(
+      await this.client.get(account, "/releases/" + id, signal),
+      id,
+    );
   }
 
-  async master(id: number, signal: AbortSignal) {
-    const raw = await this.client.get("/masters/" + id, signal);
+  async master(account: Session, id: number, signal: AbortSignal) {
+    const raw = await this.client.get(account, "/masters/" + id, signal);
     return { year: adaptMasterYear(raw, id) };
   }
 }

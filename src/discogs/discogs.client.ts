@@ -1,21 +1,23 @@
+import type { Session } from "../auth/session";
+import { signedRequest } from "../auth/discogs-oauth";
 import { Injectable } from "@nestjs/common";
 import { CatalogError } from "../catalog";
 
 @Injectable()
 export class DiscogsClient {
-  private blockedUntil = 0;
+  private readonly limits = new Map<string, number>();
 
-  async get(path: string, signal: AbortSignal): Promise<unknown> {
-    const key = process.env.DISCOGS_CONSUMER_KEY?.trim();
-    const secret = process.env.DISCOGS_CONSUMER_SECRET?.trim();
-    if (!key || !secret) throw new CatalogError(503, "configuration");
-
+  async get(
+    account: Session,
+    path: string,
+    signal: AbortSignal,
+  ): Promise<unknown> {
     const url = new URL(path, "https://api.discogs.com");
     if (url.origin !== "https://api.discogs.com")
       throw new CatalogError(400, "upstream");
 
     signal.throwIfAborted();
-    const remaining = this.blockedUntil - Date.now();
+    const remaining = (this.limits.get(account.scope) ?? 0) - Date.now();
     if (remaining > 0)
       throw new CatalogError(
         429,
@@ -25,18 +27,9 @@ export class DiscogsClient {
 
     let response: Response;
     try {
-      response = await fetch(url.href, {
-        headers: {
-          Authorization: `Discogs key=${key}, secret=${secret}`,
-          "User-Agent": "VinylRock/1.4.4",
-          Accept: "application/json",
-        },
-        cache: "no-store",
-        credentials: "omit",
-        redirect: "error",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
-      });
-    } catch {
+      response = await signedRequest(url, signal, account.token);
+    } catch (error) {
+      if (error instanceof CatalogError) throw error;
       throw new CatalogError(502, "upstream");
     }
 
@@ -48,14 +41,17 @@ export class DiscogsClient {
         const until = /^\d+$/.test(retry)
           ? now + Number(retry) * 1000
           : Date.parse(retry);
-        this.blockedUntil = Math.max(
-          this.blockedUntil,
+        for (const [scope, end] of this.limits)
+          if (end <= now) this.limits.delete(scope);
+        const blockedUntil = Math.max(
+          this.limits.get(account.scope) ?? 0,
           Number.isFinite(until) && until > now ? until : now + 60000,
         );
+        this.limits.set(account.scope, blockedUntil);
         throw new CatalogError(
           429,
           "rate_limited",
-          String(Math.ceil((this.blockedUntil - now) / 1000)),
+          String(Math.ceil((blockedUntil - now) / 1000)),
         );
       }
       throw new CatalogError(response.status, "upstream");

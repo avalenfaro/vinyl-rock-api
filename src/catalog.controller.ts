@@ -1,3 +1,4 @@
+import { SessionGuard, type AuthRequest } from "./auth/session";
 import {
   BadRequestException,
   Catch,
@@ -7,13 +8,12 @@ import {
   Param,
   Req,
   UseFilters,
+  UseGuards,
   type ArgumentsHost,
   type ExceptionFilter,
 } from "@nestjs/common";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import { Catalog, CatalogError } from "./catalog";
-
-export type ApiRequest = IncomingMessage & { catalogSignal: AbortSignal };
 
 @Catch(CatalogError)
 class CatalogErrorFilter implements ExceptionFilter {
@@ -27,7 +27,7 @@ class CatalogErrorFilter implements ExceptionFilter {
   }
 }
 
-function idOf(id: string, request: ApiRequest) {
+function idOf(id: string, request: AuthRequest) {
   if (!/^[1-9]\d{0,14}$/.test(id) || request.url?.includes("?"))
     throw new BadRequestException();
   return Number(id);
@@ -35,13 +35,12 @@ function idOf(id: string, request: ApiRequest) {
 
 @Controller()
 @UseFilters(CatalogErrorFilter)
+@UseGuards(SessionGuard)
 export class CatalogController {
   constructor(@Inject(Catalog) private readonly catalog: Catalog) {}
 
-  @Get("collections/:user")
-  collection(@Param("user") user: string, @Req() request: ApiRequest) {
-    if (!/^[a-zA-Z0-9_.-]{1,64}$/.test(user) || /^\.+$/.test(user))
-      throw new BadRequestException();
+  @Get("collections/me")
+  collection(@Req() request: AuthRequest) {
     const { searchParams } = new URL(request.url ?? "/", "http://localhost");
     const page = searchParams.get("page") ?? "1";
     if (
@@ -50,16 +49,28 @@ export class CatalogController {
       !/^[1-9]\d{0,8}$/.test(page)
     )
       throw new BadRequestException();
-    return this.catalog.collection(user, Number(page), request.catalogSignal);
+    return this.catalog.collection(
+      request.account,
+      Number(page),
+      request.catalogSignal,
+    );
   }
 
   @Get("editions/:id")
-  edition(@Param("id") id: string, @Req() request: ApiRequest) {
-    return this.catalog.edition(idOf(id, request), request.catalogSignal);
+  edition(@Param("id") id: string, @Req() request: AuthRequest) {
+    return this.catalog.edition(
+      request.account,
+      idOf(id, request),
+      request.catalogSignal,
+    );
   }
 
   @Get("masters/:id")
-  master(@Param("id") id: string, @Req() request: ApiRequest) {
-    return this.catalog.master(idOf(id, request), request.catalogSignal);
+  master(@Param("id") id: string, @Req() request: AuthRequest) {
+    return this.catalog.master(
+      request.account,
+      idOf(id, request),
+      request.catalogSignal,
+    );
   }
 }

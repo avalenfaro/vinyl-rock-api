@@ -1,15 +1,24 @@
+import type { Session } from "./auth/session";
 import type { CollectionPage, Edition, Master } from "./contracts";
 
 // The HTTP layer only depends on this contract. Future storage providers
 // can implement it without exposing vendor data to the browser.
 export abstract class Catalog {
   abstract collection(
-    user: string,
+    account: Session,
     page: number,
     signal: AbortSignal,
   ): Promise<CollectionPage>;
-  abstract edition(id: number, signal: AbortSignal): Promise<Edition>;
-  abstract master(id: number, signal: AbortSignal): Promise<Master>;
+  abstract edition(
+    account: Session,
+    id: number,
+    signal: AbortSignal,
+  ): Promise<Edition>;
+  abstract master(
+    account: Session,
+    id: number,
+    signal: AbortSignal,
+  ): Promise<Master>;
 }
 
 export class CatalogError extends Error {

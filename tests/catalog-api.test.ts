@@ -1,3 +1,5 @@
+import { sessionHeader, account } from "./session";
+let cookie: string;
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createApi } from "../src/bootstrap";
@@ -9,6 +11,7 @@ let app: Awaited<ReturnType<typeof createApi>>;
 let base: string;
 before(async () => {
   process.env.FRONTEND_ORIGINS = "http://localhost:3000, https://vinyl.example";
+  cookie = await sessionHeader();
   app = await createApi();
   await app.listen(0, "127.0.0.1");
   base = (await app.getUrl()) + "/api/v1";
@@ -23,7 +26,11 @@ beforeEach(() => {
 function request(path: string, method = "GET") {
   return http(base + path, {
     method,
-    headers: { cookie: "ignore=1", Authorization: "not-used" },
+    headers: {
+      cookie,
+      "x-vinyl-session": account.scope,
+      Authorization: "not-used",
+    },
   });
 }
 
@@ -63,10 +70,11 @@ test("NestJS autentica las tres lecturas y entrega solo el contrato del catálog
     "fetch",
     async (url: string, options: RequestInit) => {
       const headers = new Headers(options.headers);
-      assert.equal(
-        headers.get("Authorization"),
-        "Discogs key=test-key, secret=test-secret",
-      );
+      const auth = headers.get("Authorization")!;
+      assert.match(auth, /^OAuth /);
+      assert.match(auth, /oauth_token="access-test"/);
+      assert.match(auth, /oauth_signature="/);
+      assert.doesNotMatch(auth, /access-secret|test-secret/);
       assert.equal(headers.get("Cookie"), null);
       assert.equal(options.credentials, "omit");
       assert.equal(options.redirect, "error");
@@ -78,7 +86,7 @@ test("NestJS autentica las tres lecturas y entrega solo el contrato del catálog
   );
   const data = [];
   for (const path of [
-    "/collections/usuario.1?page=2",
+    "/collections/me?page=2",
     "/editions/12",
     "/masters/34",
   ]) {
@@ -113,20 +121,24 @@ test("NestJS rechaza destinos, métodos y parámetros ajenos al catálogo", asyn
   for (const path of [
     "/editions/1?callback=test",
     "/masters/0",
-    "/collections/a%2Fb",
-    "/collections/a?page=1&page=2",
-    "/collections/test?item=2",
-    "/collections/a?page=-1",
+    "/collections/me?page=1&page=2",
+    "/collections/me?item=2",
+    "/collections/me?page=-1",
   ]) {
     assert.equal((await request(path)).status, 400, path);
   }
+  assert.equal((await request("/collections/a%2Fb")).status, 404);
   assert.equal((await request("/editions/2", "POST")).status, 404);
   assert.equal(
     (await request("/users/test/collection/folders/1/releases")).status,
     404,
   );
   await assert.rejects(
-    new DiscogsClient().get("//example.org", new AbortController().signal),
+    new DiscogsClient().get(
+      account,
+      "//example.org",
+      new AbortController().signal,
+    ),
   );
   assert.equal(calls.mock.callCount(), 0);
 });
