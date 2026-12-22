@@ -37,6 +37,15 @@ function image(value: unknown) {
   if (url && /^https:\/\/(?:[a-z0-9-]+\.)*discogs\.com\//i.test(url))
     return url;
 }
+export function noteValues(raw: unknown): Record<number, string> {
+  const notes: Record<number, string> = {};
+  if (Array.isArray(raw))
+    for (const item of raw) {
+      if (integer(item?.field_id) && typeof item.value === "string")
+        notes[item.field_id] = item.value;
+    }
+  return notes;
+}
 function album(row: unknown): Album[] {
   const entry = object(row);
   const info = object(entry.basic_information);
@@ -72,6 +81,7 @@ function album(row: unknown): Album[] {
       masterId: integer(info.master_id) ? info.master_id : undefined,
       vinylCount: discs,
       instanceId,
+      notes: noteValues(entry.notes),
       title,
       artists: list(info.artists)
         .map(object)

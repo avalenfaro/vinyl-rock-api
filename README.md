@@ -2,9 +2,25 @@
 
 Servicio NestJS con repositorio, pruebas y despliegue independientes. El contrato de los datos se describe en `src/contracts.ts`.
 
+## Versión 1.5.1 · Mi vinilo
+
+El listado conserva los valores de `notes` por `instanceId`. El frontend pide las definiciones de la cuenta al consultar el detalle. La API identifica los nombres estándar Media Condition, Sleeve Condition y Notes, además de sus equivalentes habituales en español. Ignora definiciones ambiguas y tipos incompatibles. Las opciones de conservación y la visibilidad proceden de Discogs.
+
+Para editar se necesita el mismo OAuth que en 1.5.0, con la cookie de sesión, un origen autorizado y `X-Vinyl-Session`. El cuerpo JSON acepta de uno a tres cambios, con un máximo de 128 KiB. Ejemplo para el campo de notas de una cuenta concreta con ID de campo 9.
+
+```json
+{"changes":[{"kind":"notes","id":9,"public":false,"previous":"Antes","value":"Comprado en Santiago"}]}
+```
+
+Antes de escribir, NestJS vuelve a consultar las definiciones y busca la copia en `/users/{username}/collection/releases/{release_id}`. Resuelve su carpeta actual sin aceptar usuario ni carpeta en el cuerpo. Valida todos los valores antes del primer POST. Si el dato o su visibilidad cambiaron, responde 409. Esta comprobación previa no bloquea las ediciones simultáneas en Discogs.
+
+Se envía un POST firmado con JSON `{"value":"..."}` por campo pendiente. Se admite el 204 sin contenido. La respuesta de Vinyl Rock indica los identificadores confirmados en `saved`, también ante un error parcial. En un reintento omite las escrituras que ya tienen el valor deseado. No se registran cuerpos de notas ni se guardan copias en AWS. Evita capturar cuerpos de solicitud y respuesta en los registros de API Gateway.
+
+Despliega la API antes del frontend 1.5.1. Sirven las variables y la ruta ANY de 1.5.0.
+
 ## Versión 1.5.0 · Colecciones privadas
 
-Cada visitante debe autorizar la aplicación en Discogs mediante OAuth 1.0a. NestJS verifica el token temporal al regresar, lo intercambia por las credenciales del usuario y obtiene la cuenta de `/oauth/identity`. Solo esa identidad determina la carpeta consultada. El servicio firma cada lectura de Discogs con las credenciales de esa sesión. Al migrar, actualiza también el frontend a la versión 1.5.0 y retira el acceso a la API pública anterior.
+Cada visitante debe autorizar la aplicación en Discogs mediante OAuth 1.0a. NestJS verifica el token temporal al regresar, lo intercambia por las credenciales del usuario y obtiene la cuenta de `/oauth/identity`. Solo esa identidad determina la carpeta consultada. El servicio firma las operaciones de Discogs con las credenciales de esa sesión. Al migrar, retira el acceso a la API pública anterior.
 
 Las cookies HttpOnly y SameSite=Lax contienen datos cifrados y autenticados con JWE A256GCM. En Lambda y producción usan Secure y el prefijo `__Host-`. El intercambio vence a los 10 minutos y la sesión a las 24 horas. No hay base de datos ni almacenamiento de sesiones en AWS. Cerrar sesión elimina las cookies del navegador. Una copia de la cookie sigue siendo válida hasta su vencimiento. La autorización de Vinyl Rock se puede revocar en Discogs. Rotar `SESSION_SECRET` invalida todas las sesiones.
 
@@ -50,6 +66,8 @@ Los POST exigen un encabezado `Origin` permitido. Para el catálogo y el cierre 
 | GET `/auth/me` | Identidad, identificador de sesión y vencimiento en milisegundos, o 401 |
 | POST `/auth/logout` | Elimina ambas cookies y responde 204 |
 | GET `/collections/me?page=1` | Vinilos de la carpeta 0 de la sesión, paginados |
+| GET `/collections/me/fields` | Identificadores, tipos, visibilidad y opciones de los campos reconocidos |
+| POST `/collections/me/releases/{release}/instances/{instance}/fields` | Cambios del ejemplar autenticado y lista de campos confirmados |
 | GET `/editions/5566437` | Ficha de edición del catálogo de Discogs |
 | GET `/masters/29457` | Año original, o `null` si se desconoce |
 

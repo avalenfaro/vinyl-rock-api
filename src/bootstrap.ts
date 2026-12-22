@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { json } from "express";
 import type { ServerResponse } from "node:http";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter } from "@nestjs/platform-express";
@@ -28,6 +29,10 @@ export async function createApi() {
     });
     next();
   });
+  app.use(
+    "/api/v1/collections/me/releases",
+    json({ limit: "128kb", inflate: false }),
+  );
   await app.init();
   return app;
 }

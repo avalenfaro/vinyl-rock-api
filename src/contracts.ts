@@ -7,6 +7,7 @@ export interface Album {
   masterId?: number;
   vinylCount?: number;
   instanceId: number;
+  notes?: Record<number, string>;
   title: string;
   artists: Artist[];
   year?: number;
@@ -57,4 +58,19 @@ export interface Edition {
   country?: string;
   matrices: { description?: string; value: string }[];
   tracks: Track[];
+}
+
+export type FieldKind = "media" | "sleeve" | "notes";
+export interface CollectionField {
+  id: number;
+  kind: FieldKind;
+  options: string[];
+  public: boolean;
+}
+export interface FieldChange {
+  id: number;
+  kind: FieldKind;
+  public: boolean;
+  previous: string;
+  value: string;
 }

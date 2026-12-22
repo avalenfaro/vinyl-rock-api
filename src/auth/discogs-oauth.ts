@@ -8,13 +8,15 @@ export function signedRequest(
   signal: AbortSignal,
   token?: Credentials,
   data: Record<string, string> = {},
+  body?: { value: string },
 ) {
   const key = process.env.DISCOGS_CONSUMER_KEY?.trim();
   const secret = process.env.DISCOGS_CONSUMER_SECRET?.trim();
   if (!key || !secret) throw new CatalogError(503, "configuration");
   if (url.origin !== "https://api.discogs.com")
     throw new CatalogError(400, "upstream");
-  const method = url.pathname === "/oauth/access_token" ? "POST" : "GET";
+  const method =
+    body || url.pathname === "/oauth/access_token" ? "POST" : "GET";
   const client = new OAuth({
     consumer: { key, secret },
     signature_method: "HMAC-SHA1",
@@ -25,9 +27,12 @@ export function signedRequest(
   const auth = client.authorize({ url: url.href, method, data }, token);
   return fetch(url.href, {
     method,
+    // JSON field values belong in the body, never in the OAuth parameter list.
+    body: body ? JSON.stringify(body) : undefined,
     headers: {
+      ...(body ? { "Content-Type": "application/json" } : {}),
       ...client.toHeader(auth),
-      "User-Agent": "VinylRock/1.5.0",
+      "User-Agent": "VinylRock/1.5.1",
       Accept: url.pathname.endsWith("_token")
         ? "application/x-www-form-urlencoded"
         : "application/json",

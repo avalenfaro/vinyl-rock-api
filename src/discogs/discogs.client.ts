@@ -7,10 +7,24 @@ import { CatalogError } from "../catalog";
 export class DiscogsClient {
   private readonly limits = new Map<string, number>();
 
-  async get(
+  get(account: Session, path: string, signal: AbortSignal) {
+    return this.request(account, path, signal);
+  }
+
+  async updateField(
+    account: Session,
+    path: string,
+    value: string,
+    signal: AbortSignal,
+  ) {
+    await this.request(account, path, signal, { value });
+  }
+
+  private async request(
     account: Session,
     path: string,
     signal: AbortSignal,
+    body?: { value: string },
   ): Promise<unknown> {
     const url = new URL(path, "https://api.discogs.com");
     if (url.origin !== "https://api.discogs.com")
@@ -27,7 +41,7 @@ export class DiscogsClient {
 
     let response: Response;
     try {
-      response = await signedRequest(url, signal, account.token);
+      response = await signedRequest(url, signal, account.token, {}, body);
     } catch (error) {
       if (error instanceof CatalogError) throw error;
       throw new CatalogError(502, "upstream");
@@ -55,6 +69,10 @@ export class DiscogsClient {
         );
       }
       throw new CatalogError(response.status, "upstream");
+    }
+    if (body) {
+      await response.body?.cancel().catch(() => {});
+      return;
     }
     try {
       return await response.json();

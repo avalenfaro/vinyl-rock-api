@@ -1,9 +1,12 @@
-import { SessionGuard, type AuthRequest } from "./auth/session";
+import { origins, SessionGuard, type AuthRequest } from "./auth/session";
 import {
   BadRequestException,
   Catch,
   Controller,
   Get,
+  Post,
+  ForbiddenException,
+  HttpCode,
   Inject,
   Param,
   Req,
@@ -13,6 +16,7 @@ import {
   type ExceptionFilter,
 } from "@nestjs/common";
 import type { ServerResponse } from "node:http";
+import { parseChanges } from "./collection-fields";
 import { Catalog, CatalogError } from "./catalog";
 
 @Catch(CatalogError)
@@ -23,7 +27,7 @@ class CatalogErrorFilter implements ExceptionFilter {
     response.statusCode = error.status;
     response.setHeader("Content-Type", "application/json");
     if (error.retryAfter) response.setHeader("Retry-After", error.retryAfter);
-    response.end(JSON.stringify({ code: error.code }));
+    response.end(JSON.stringify({ code: error.code, saved: error.saved }));
   }
 }
 
@@ -53,6 +57,30 @@ export class CatalogController {
       request.account,
       Number(page),
       request.catalogSignal,
+    );
+  }
+
+  @Get("collections/me/fields")
+  fields(@Req() request: AuthRequest) {
+    if (request.url.includes("?")) throw new BadRequestException();
+    return this.catalog.fields(request.account, request.catalogSignal);
+  }
+
+  @Post("collections/me/releases/:release/instances/:instance/fields")
+  @HttpCode(200)
+  edit(
+    @Param("release") release: string,
+    @Param("instance") instance: string,
+    @Req() req: AuthRequest,
+  ) {
+    if (!req.headers.origin || !origins().includes(req.headers.origin))
+      throw new ForbiddenException();
+    return this.catalog.edit(
+      req.account,
+      idOf(release, req),
+      idOf(instance, req),
+      parseChanges(req.body),
+      AbortSignal.any([req.catalogSignal, AbortSignal.timeout(22000)]),
     );
   }
 
