@@ -97,6 +97,40 @@ test("rechaza intercambios sin la cookie de inicio, manipulados, duplicados o ca
   assert.equal(mocked.mock.callCount(), 1);
 });
 
+test("el intercambio OAuth dura 10 minutos y la sesión vence a los 30 días", async (t) => {
+  const now = Date.UTC(2026, 0, 1);
+  const expiresAt = now + 30 * 24 * 60 * 60 * 1000;
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const responses = [
+    form("temporary"),
+    form("private-access"),
+    Response.json({ id: 1, username: "owner" }),
+  ];
+  t.mock.method(globalThis, "fetch", async () => responses.shift()!);
+
+  const login = await start();
+  assert.match(login.headers.getSetCookie()[0], /; Max-Age=600(?:;|$)/);
+  const pending = extract(login, "pending");
+  const result = await callback(pending, "temporary");
+  const cookie = extract(result, "session");
+  const header = result.headers
+    .getSetCookie()
+    .find((h) => h.startsWith(cookie))!;
+  assert.match(header, /; Max-Age=2592000(?:;|$)/);
+  assert.match(header, /; Path=\/(?:;|$)/);
+  assert.doesNotMatch(header, /; Domain=/i);
+
+  t.mock.timers.setTime(now + 10 * 60 * 1000);
+  const expired = await callback(pending, "temporary");
+  assert.equal(expired.headers.get("location"), "/?auth=expired");
+  t.mock.timers.setTime(expiresAt - 1000);
+  const me = await call("/auth/me", cookie);
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).expiresAt, expiresAt);
+  t.mock.timers.setTime(expiresAt);
+  assert.equal((await call("/auth/me", cookie)).status, 401);
+});
+
 test("dos sesiones independientes solo consultan su propia carpeta, sin exponer tokens", async (t) => {
   const seen: string[] = [];
   let next = 0;

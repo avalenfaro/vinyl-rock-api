@@ -22,7 +22,7 @@ Despliega la API antes del frontend 1.5.1. Sirven las variables y la ruta ANY de
 
 Cada visitante debe autorizar la aplicación en Discogs mediante OAuth 1.0a. NestJS verifica el token temporal al regresar, lo intercambia por las credenciales del usuario y obtiene la cuenta de `/oauth/identity`. Solo esa identidad determina la carpeta consultada. El servicio firma las operaciones de Discogs con las credenciales de esa sesión. Al migrar, retira el acceso a la API pública anterior.
 
-Las cookies HttpOnly y SameSite=Lax contienen datos cifrados y autenticados con JWE A256GCM. En Lambda y producción usan Secure y el prefijo `__Host-`. El intercambio vence a los 10 minutos y la sesión a las 24 horas. No hay base de datos ni almacenamiento de sesiones en AWS. Cerrar sesión elimina las cookies del navegador. Una copia de la cookie sigue siendo válida hasta su vencimiento. La autorización de Vinyl Rock se puede revocar en Discogs. Rotar `SESSION_SECRET` invalida todas las sesiones.
+Las cookies HttpOnly y SameSite=Lax contienen datos cifrados y autenticados con JWE A256GCM. En Lambda y producción usan Secure y el prefijo `__Host-`. El intercambio OAuth vence a los 10 minutos. Cada sesión vence 30 días después de iniciarla, sin renovación automática por actividad. No hay base de datos ni almacenamiento de sesiones en AWS. Cerrar sesión elimina las cookies del navegador. Una copia de la cookie sigue siendo válida hasta su vencimiento. La autorización de Vinyl Rock se puede revocar en Discogs. Rotar `SESSION_SECRET` invalida todas las sesiones.
 
 ## Versión 1.4.4
 

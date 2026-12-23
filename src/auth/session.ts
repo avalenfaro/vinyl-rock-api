@@ -61,7 +61,7 @@ function key() {
   return bytes;
 }
 
-const ttl = { pending: 10 * 60, session: 24 * 60 * 60 };
+const ttl = { pending: 10 * 60, session: 30 * 24 * 60 * 60 };
 const issuer = "vinyl-rock-api";
 function name(kind: Kind) {
   return (production() ? "__Host-" : "") + "vr_" + kind;
