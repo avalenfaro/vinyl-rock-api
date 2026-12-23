@@ -16,6 +16,7 @@ import {
   setCookie,
   type AuthRequest,
 } from "./session";
+import { recordAnalytics } from "./analytics";
 import { identity, oauthToken } from "./discogs-oauth";
 
 function trustedOrigin(req: AuthRequest) {
@@ -39,6 +40,7 @@ export class AuthController {
       return res.redirect(303, url.href);
     } catch {
       clearCookie(res, "pending");
+      recordAnalytics({ event: "login_failed" });
       return res.redirect(303, origin + "/?auth=failed");
     }
   }
@@ -52,8 +54,10 @@ export class AuthController {
     }
     const { origin, token: pending } = flow.data;
     const params = new URL(req.originalUrl, "https://localhost").searchParams;
-    if (params.has("denied") || params.has("error"))
+    if (params.has("denied") || params.has("error")) {
+      recordAnalytics({ event: "login_denied" });
       return res.redirect(303, origin + "/?auth=denied");
+    }
     const verifier = params.get("oauth_verifier");
     if (
       !verifier ||
@@ -70,8 +74,14 @@ export class AuthController {
       const token = await oauthToken(signal, { pending, verifier });
       const user = await identity(signal, token);
       await setCookie(res, "session", { ...user, token, scope: randomUUID() });
+      recordAnalytics({
+        event: "login_success",
+        id: user.id,
+        headers: req.headers,
+      });
       return res.redirect(303, origin + "/?auth=connected");
     } catch {
+      recordAnalytics({ event: "login_failed" });
       return res.redirect(303, origin + "/?auth=failed");
     }
   }
@@ -81,6 +91,7 @@ export class AuthController {
     const session = await readCookie(req, "session");
     if (!session) throw new UnauthorizedException();
     const { username, id, scope } = session.data;
+    recordAnalytics({ event: "session_active", id });
     return { username, id, scope, expiresAt: session.expiresAt };
   }
 

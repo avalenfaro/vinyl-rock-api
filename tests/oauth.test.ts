@@ -240,3 +240,59 @@ test("dos sesiones independientes solo consultan su propia carpeta, sin exponer 
   assert.equal(logout.status, 204);
   assert.equal(extract(logout, "session"), "__Host-vr_session=");
 });
+
+test("Analytics registra solo la identidad validada en OAuth y distingue los rechazos", async (t) => {
+  const logs: Record<string, string>[] = [];
+  process.env.ANALYTICS_KEY = randomBytes(32).toString("base64url");
+  process.env.ANALYTICS_UNTIL = new Date(Date.now() + 60000).toISOString();
+  t.after(() => {
+    delete process.env.ANALYTICS_KEY;
+    delete process.env.ANALYTICS_UNTIL;
+  });
+  t.mock.method(console, "info", (line: string) => logs.push(JSON.parse(line)));
+  const responses = [
+    form("tmp"),
+    form("access"),
+    Response.json({ id: 8, username: "privateuser" }),
+    form("denied"),
+    form("other"),
+    new Response(null, { status: 500 }),
+  ];
+  t.mock.method(globalThis, "fetch", async () => responses.shift()!);
+
+  await call("/auth/me");
+  await callback("", "invalid");
+  assert.equal(logs.length, 0);
+  const pending = extract(await start(), "pending");
+  const result = await http(
+    base + "/auth/discogs/callback?oauth_token=tmp&oauth_verifier=accepted",
+    {
+      redirect: "manual",
+      headers: {
+        cookie: pending,
+        "cloudfront-viewer-country": "CL",
+        "cloudfront-is-desktop-viewer": "true",
+      },
+    },
+  );
+  const session = extract(result, "session");
+  const me = await call("/auth/me", session);
+  assert.equal(me.status, 200);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].country, "CL");
+  assert.equal(logs[0].device, "Escritorio");
+  assert.doesNotMatch(
+    JSON.stringify(logs),
+    /privateuser|oauth_verifier|request-secret|__Host-/,
+  );
+
+  await call(
+    "/auth/discogs/callback?denied=denied",
+    extract(await start(), "pending"),
+  );
+  await callback(extract(await start(), "pending"), "other");
+  assert.deepEqual(
+    logs.map((l) => l.event),
+    ["login_success", "login_denied", "login_failed"],
+  );
+});

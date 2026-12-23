@@ -89,3 +89,23 @@ Las pruebas simulan Discogs. El último comando requiere `zip`, compila en una c
 4. Conserva `Origin`, `Cookie`, `Set-Cookie`, `Location` y `X-Vinyl-Session` en las solicitudes y respuestas que correspondan. Desactiva el caché de estas rutas. Configura `API_URL` con la URL base HTTPS en el alojamiento de la web, sin el sufijo `/api/v1`, y vuelve a compilar el frontend.
 
 This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
+
+## Vinyl Rock Analytics
+
+La API emite un único objeto JSON por evento en la salida estándar de Lambda. El panel [VinylRock-Analytics](cloudwatch/VinylRock-Analytics.json) consulta el grupo existente `/aws/lambda/vinyl-rock-api` en `sa-east-1`. Abre el panel en CloudWatch y cambia los siete días predeterminados por el intervalo deseado. Solo se pueden contar eventos a partir de la activación y mientras estén disponibles en los logs.
+
+- `login_success` se emite tras comprobar la identidad de Discogs y emitir la cookie. Cada cuenta aporta una sola clave seudónima por período aunque autorice varias veces. `login_failed` indica un fallo al iniciar o completar OAuth. `login_denied` incluye cancelaciones y errores devueltos por Discogs con una cookie temporal válida.
+- `session_active` indica que la API validó una sesión en `GET /auth/me`. La API omite repeticiones de una cuenta en la misma instancia y día UTC, incluido el día de inicio. Concurrencia y reinicios pueden generar varios eventos. El panel agrupa por clave antes de contar. Para comparar actividad usa días UTC completos. Los intervalos parciales pueden excluir la primera comprobación diaria.
+- Los inicios completados incluyen país, código de región, ciudad y tipo de dispositivo estimados por CloudFront. Los datos ausentes aparecen como «Sin datos». El panel solo muestra ciudades con tres o más cuentas en el período. Una cuenta puede pertenecer a varios grupos. Los encabezados son indicativos y nunca intervienen en decisiones de acceso.
+- La clave de usuario es un HMAC-SHA256 del ID numérico de Discogs truncado a 128 bits. Se omiten nombres, ID original, IP, coordenadas, cookies y tokens. La seudonimización permite correlacionar eventos. Restringe el acceso a los logs, que incluyen la ciudad incluso cuando el panel la oculta. La captura hereda la retención del grupo. Detenerla no elimina datos anteriores.
+
+### Activación y límite de costo
+
+El presupuesto de esta implementación y de futuros cambios es USD 0. Antes de cada despliegue comprueba el plan, el consumo de la cuenta y los límites de [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) y [Lambda](https://aws.amazon.com/lambda/pricing/). Si el costo adicional no puede mantenerse en cero, deja la función nueva apagada. No cambies el plan ni habilites recursos facturables. La capa gratuita es compartida y tiene límites. No hay consultas programadas, métricas personalizadas, servicios adicionales de ubicación ni llamadas de red por evento. Cada apertura o actualización del panel inicia consultas. Evita la actualización automática y selecciona rangos cortos.
+
+La captura queda desactivada en ausencia de cualquiera de estas variables de Lambda.
+
+- `ANALYTICS_KEY` contiene 32 bytes aleatorios en base64url sin relleno. Usa una clave privada independiente de `SESSION_SECRET`. No la guardes en GitHub ni la incluyas en logs. Si cambia, se pierde la continuidad del conteo.
+- `ANALYTICS_UNTIL` fija el vencimiento absoluto en formato ISO 8601 UTC. Al alcanzarlo se dejan de emitir eventos sin interrumpir la autenticación. No se renueva al desplegar. No es un límite de facturación de la cuenta ni desactiva las consultas al panel.
+
+Para detener la captura antes del plazo elimina `ANALYTICS_UNTIL` de la configuración de la función conservando las demás variables. Para dejar de consultar, cierra el panel o elimínalo. El flujo de GitHub Actions publica el código de Lambda. El panel se administra por separado con `aws cloudwatch put-dashboard --region sa-east-1 --dashboard-name VinylRock-Analytics --dashboard-body file://cloudwatch/VinylRock-Analytics.json` tras confirmar el cupo y revisar que no se sobrescriba un panel ajeno.

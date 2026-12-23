@@ -1,0 +1,116 @@
+{
+  "start": "-P7D",
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 3,
+      "properties": {
+        "markdown": "# Vinyl Rock Analytics\n**Cuentas de Discogs · Últimos 7 días por defecto**  |  Ajusta el intervalo superior para consultar 24 h, 30 días o desde la activación. Cada cuenta se cuenta una vez por grupo. La actividad se agrupa por día UTC.\n\n**Costo** · Evita la actualización automática. Cada consulta escanea los registros del intervalo elegido. La captura se detiene el 5 de febrero de 2027 a las 00:00 UTC."
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 3,
+      "width": 12,
+      "height": 4,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "Inicios completados en el período",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event = 'login_success' and ispresent(userKey)\n| stats count(*) as accesos by userKey\n| stats count(*) as CuentasUnicas, sum(accesos) as Inicios"
+      }
+    },
+    {
+      "type": "log",
+      "x": 12,
+      "y": 3,
+      "width": 12,
+      "height": 4,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "Cuentas con inicio o sesión validada en el período",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event in ['login_success', 'session_active'] and ispresent(userKey)\n| stats count(*) as registros by userKey\n| stats count(*) as CuentasActivas"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 7,
+      "width": 14,
+      "height": 6,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "Cuentas activas por día · UTC",
+        "view": "timeSeries",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event in ['login_success', 'session_active'] and ispresent(userKey)\n| stats count(*) as registros by bin(1d) as dia, userKey\n| stats count(*) as Cuentas by dia\n| sort dia asc"
+      }
+    },
+    {
+      "type": "log",
+      "x": 14,
+      "y": 7,
+      "width": 10,
+      "height": 6,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "Resultado de las autorizaciones registradas",
+        "view": "bar",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event in ['login_success', 'login_denied', 'login_failed']\n| stats count(*) as Eventos by event\n| sort Eventos desc"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 13,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "País de inicio · Cuentas únicas",
+        "view": "bar",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event = 'login_success' and ispresent(userKey)\n| stats count(*) as accesos by country, userKey\n| stats count(*) as Cuentas by country\n| sort Cuentas desc\n| limit 15"
+      }
+    },
+    {
+      "type": "log",
+      "x": 12,
+      "y": 13,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "Dispositivo de inicio · Cuentas únicas",
+        "view": "pie",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event = 'login_success' and ispresent(userKey)\n| stats count(*) as accesos by device, userKey\n| stats count(*) as Cuentas by device\n| sort Cuentas desc\n| limit 15"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 19,
+      "width": 24,
+      "height": 5,
+      "properties": {
+        "region": "sa-east-1",
+        "title": "País, región y ciudad de inicio · Mínimo 3 cuentas por ubicación",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/vinyl-rock-api' | filter analytics = 'vinyl_v1'\n| filter event = 'login_success' and ispresent(userKey)\n| filter city != 'Sin datos'\n| stats count(*) as accesos by country, subdivision, city, userKey\n| stats count(*) as Cuentas, sum(accesos) as Inicios by country, subdivision, city\n| filter Cuentas >= 3\n| sort Cuentas desc\n| limit 20"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 24,
+      "width": 24,
+      "height": 3,
+      "properties": {
+        "markdown": "**Lectura** · La ubicación por IP es aproximada y puede variar con VPN. Los dispositivos y la ubicación corresponden a inicios exitosos. Una cuenta puede aparecer en varios países o dispositivos. No sumes las barras para obtener el total único.\n\n**Cobertura** · Sin datos anteriores a la activación. La actividad indica un inicio o una comprobación válida de sesión. Al filtrar parte de un día, puede omitirse actividad ya registrada antes del intervalo."
+      }
+    }
+  ]
+}
